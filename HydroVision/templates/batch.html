@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>批量检测结果 - 水面漂浮物智能检测平台</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar" aria-label="系统概览">
+      <div>
+        <p class="eyebrow">HydroVision / YOLO11 / Batch</p>
+        <h1>批量检测结果</h1>
+        <p class="lead">查看所有上传图片的检测结果汇总和详细信息。</p>
+      </div>
+      <div class="status-card">
+        <span class="status-dot"></span>
+        <div>
+          <strong>模型就绪</strong>
+          <span>本地权重：{{ model_path }}</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="workspace">
+      <section class="control-panel" aria-labelledby="upload-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Input</p>
+            <h2 id="upload-title">继续批量检测</h2>
+          </div>
+          <span class="badge">JPG / PNG / BMP / WEBP</span>
+        </div>
+
+        <form method="post" enctype="multipart/form-data" class="detect-form">
+          <label class="upload-zone" for="images">
+            <span class="upload-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" role="img">
+                <path d="M12 3v11m0-11 4 4m-4-4-4 4M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/>
+              </svg>
+            </span>
+            <span class="upload-title">选择或拖入待检测图片（支持多选）</span>
+            <span class="upload-copy" id="file-name">可同时选择多张图片，总大小不超过 100MB</span>
+            <input id="images" type="file" name="images" accept="image/*" multiple required>
+          </label>
+
+          <div class="field-group">
+            <label class="field" for="conf">
+              <span>置信度阈值</span>
+              <output id="conf-output">{{ '%.2f'|format(conf_value) }}</output>
+            </label>
+            <input id="conf" type="range" name="conf" min="0.01" max="0.99" step="0.01" value="{{ '%.2f'|format(conf_value) }}">
+            <div class="scale" aria-hidden="true">
+              <span>0.01</span>
+              <span>0.50</span>
+              <span>0.99</span>
+            </div>
+          </div>
+
+          <button type="submit" class="primary-button">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m5 12 4 4L19 6"/>
+            </svg>
+            批量检测
+          </button>
+        </form>
+
+        <div class="action-buttons">
+          <a href="/" class="secondary-button">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+            </svg>
+            返回单张检测
+          </a>
+        </div>
+
+        {% if error %}
+        <div class="error" role="alert">{{ error }}</div>
+        {% endif %}
+
+        <div class="tips">
+          <h3>批量检测说明</h3>
+          <ul>
+            <li>点击选择文件后可按住 Ctrl 或 Shift 键多选图片。</li>
+            <li>所有图片会依次进行检测，结果会汇总展示。</li>
+            <li>每张图片的检测结果都可以单独查看详情。</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="result-panel" aria-labelledby="result-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Output</p>
+            <h2 id="result-title">检测结果汇总</h2>
+          </div>
+          {% if batch_results %}
+          <span class="badge success">已完成</span>
+          {% else %}
+          <span class="badge muted">等待上传</span>
+          {% endif %}
+        </div>
+
+        {% if batch_results %}
+        <div class="overall-metrics">
+          <div class="metric-card">
+            <span class="metric-label">处理图片数</span>
+            <strong class="metric-value">{{ overall_summary.total_images }}</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">检测目标总数</span>
+            <strong class="metric-value">{{ overall_summary.total_objects }}</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">平均置信度</span>
+            <strong class="metric-value">{{ overall_summary.avg_confidence }}</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">每张图平均目标</span>
+            <strong class="metric-value">{{ overall_summary.avg_objects_per_image }}</strong>
+          </div>
+        </div>
+
+        {% if class_summary %}
+        <div class="class-summary-card">
+          <h3>类别分布统计</h3>
+          <div class="class-bars">
+            {% for item in class_summary %}
+            <div class="class-bar-item">
+              <span class="class-name">{{ item.name }}</span>
+              <div class="class-bar">
+                <div class="class-bar-fill" style="width: {{ item.percent }}%"></div>
+              </div>
+              <span class="class-count">{{ item.count }}</span>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="batch-results-grid">
+          {% for result in batch_results %}
+          <div class="batch-result-card">
+            <div class="batch-card-header">
+              <span class="batch-filename">{{ result.filename }}</span>
+              {% if result.summary.total > 0 %}
+              <span class="batch-object-count">{{ result.summary.total }} 个目标</span>
+              {% else %}
+              <span class="batch-object-count no-objects">无目标</span>
+              {% endif %}
+            </div>
+            <div class="batch-image-grid">
+              <figure>
+                <figcaption>原图</figcaption>
+                <img src="{{ result.original_url }}" alt="原始图像">
+              </figure>
+              <figure>
+                <figcaption>检测结果</figcaption>
+                <img src="{{ result.result_url }}" alt="检测结果">
+              </figure>
+            </div>
+            <div class="batch-card-metrics">
+              <span>平均置信度: {{ result.summary.avg_confidence }}</span>
+              <span>最高置信度: {{ result.summary.max_confidence }}</span>
+            </div>
+            {% if result.class_counts %}
+            <div class="batch-class-list">
+              {% for name, count in result.class_counts.items() %}
+              <span class="mini-tag">{{ name }} ×{{ count }}</span>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+
+        {% else %}
+        <div class="empty-state">
+          <div class="empty-visual" aria-hidden="true">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+          <h3>上传图片后查看批量检测结果</h3>
+          <p>批量模式下可以同时处理多张图片，并展示汇总统计信息。</p>
+        </div>
+        {% endif %}
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const fileInput = document.querySelector("#images");
+    const fileName = document.querySelector("#file-name");
+    const confInput = document.querySelector("#conf");
+    const confOutput = document.querySelector("#conf-output");
+
+    fileInput?.addEventListener("change", () => {
+      if (fileInput.files && fileInput.files.length > 0) {
+        fileName.textContent = `已选择 ${fileInput.files.length} 张图片`;
+      } else {
+        fileName.textContent = '可同时选择多张图片，总大小不超过 100MB';
+      }
+    });
+
+    confInput?.addEventListener("input", () => {
+      confOutput.value = Number(confInput.value).toFixed(2);
+    });
+  </script>
+</body>
+</html>

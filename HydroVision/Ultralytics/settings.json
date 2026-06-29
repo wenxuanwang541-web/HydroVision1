@@ -1,0 +1,21 @@
+{
+  "settings_version": "0.0.6",
+  "datasets_dir": "E:\\\u93c1\u7248\u5d41\u7455\u4f7a\u790c\\HydroVision (2)\\HydroVision\\datasets",
+  "weights_dir": "weights",
+  "runs_dir": "runs",
+  "uuid": "1b6357141a65da4ec56cc2a64dbc8a1bdf2b9e53f854d7f5e47cd2615e462bf5",
+  "sync": true,
+  "api_key": "",
+  "openai_api_key": "",
+  "clearml": true,
+  "comet": true,
+  "dvc": true,
+  "hub": true,
+  "mlflow": true,
+  "neptune": true,
+  "raytune": true,
+  "tensorboard": false,
+  "wandb": false,
+  "vscode_msg": true,
+  "openvino_msg": false
+}
